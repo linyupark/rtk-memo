@@ -1,0 +1,16 @@
+services:
+  rtk-memo:
+    build: .
+    container_name: rtk-memo
+    ports:
+      - "8787:8787" # 你的反代唯一 upstream 指向这里
+    volumes:
+      # 全部数据：inbox / memory / details / logs / site
+      # 全新 Linux 检出首次启动若报 EACCES：sudo chown -R 1000:1000 ./data
+      # （容器以 node 用户运行，Docker 代建的目录默认归 root）
+      - ./data:/data
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      TZ: ${TZ:-Asia/Shanghai}
+    restart: unless-stopped

@@ -1,0 +1,49 @@
+---
+import { getCollection } from "astro:content";
+import Base from "../layouts/Base.astro";
+
+const cards = (await getCollection("cards")).sort((a, b) => b.id.localeCompare(a.id));
+const title = process.env.SITE_TITLE || "rtk-memo";
+const siteUrl = (process.env.SITE_URL || Astro.site?.toString().replace(/\/$/, "") || "").replace(/\/$/, "");
+const description = process.env.SITE_DESCRIPTION || "Personal AI memory hub";
+
+const websiteLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: title,
+  description,
+  url: `${siteUrl}/`,
+});
+---
+<Base title={title} description={description} canonical="/">
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={websiteLd} />
+  </Fragment>
+  <section class="timeline" aria-label="记忆索引">
+    {cards.map((card) => (
+      <article class="card">
+        <p class="meta">
+          <time class="mono" datetime={card.data.date}>{card.data.date}</time>
+          {card.data.tags.map((t) => <span class="tag">{t}</span>)}
+        </p>
+        <h2><a href={`/memories/${card.id}/`}>{card.data.title}</a></h2>
+        <p class="oneliner">{card.data.one_liner}</p>
+      </article>
+    ))}
+    {cards.length === 0 && (
+      <p class="empty">还没有任何记忆卡。归档流水线跑过之后，这里会列出沉淀的内容。</p>
+    )}
+  </section>
+  <style>
+    .timeline { display: flex; flex-direction: column; gap: 1.1rem; margin-top: 2.1rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.15rem 1.4rem; transition: border-color .15s ease, transform .15s ease; }
+    .card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .meta { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: 0 0 .55rem; color: var(--text-2); font-size: .8rem; }
+    .meta time { letter-spacing: 0.02em; }
+    .card h2 { margin: 0 0 .4rem; font-family: var(--font-display); font-size: 1.22rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
+    .card h2 a { color: var(--text); text-decoration: none; }
+    .card h2 a:hover { color: var(--accent-ink); }
+    .oneliner { margin: 0; color: var(--text-2); font-size: .94rem; }
+    .empty { color: var(--text-2); margin-top: 2.4rem; }
+  </style>
+</Base>

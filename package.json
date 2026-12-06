@@ -1,0 +1,26 @@
+{
+  "name": "rtk-memo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted AI memory hub: multi-device agent inbox → daily distilled memory cards → AI-optimized public site (llms.txt / raw markdown)",
+  "license": "MIT",
+  "workspaces": [
+    "app",
+    "site"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace app",
+    "start": "npm run start --workspace app",
+    "typecheck": "npm run typecheck --workspace app"
+  },
+  "allowScripts": {
+    "esbuild@0.27.7": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true,
+    "sharp@0.34.5": true,
+    "protobufjs@7.6.6": true
+  }
+}

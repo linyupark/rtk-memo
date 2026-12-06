@@ -1,0 +1,106 @@
+---
+import { getCollection, type CollectionEntry } from "astro:content";
+import { marked } from "marked";
+import Base from "../../layouts/Base.astro";
+import { sanitizeMarkdown, privateMarkersValid } from "../../lib/sanitize.js";
+
+export async function getStaticPaths() {
+  const cards = (await getCollection("cards")).sort((a, b) => b.id.localeCompare(a.id));
+  const details = new Map((await getCollection("details")).map((d) => [d.id, d]));
+  return cards.map((card) => ({
+    params: { slug: card.id },
+    props: { card, detail: details.get(card.id) ?? null },
+  }));
+}
+
+interface Props {
+  card: CollectionEntry<"cards">;
+  detail: CollectionEntry<"details"> | null;
+}
+
+const { card, detail } = Astro.props;
+
+function renderMd(md: string): string {
+  return String(marked.parse(md, { async: false }));
+}
+
+// 详情可能未建（publish: false 或标记异常）→ 只展示摘要卡
+const detailOk =
+  detail !== null &&
+  detail.data.publish !== false &&
+  privateMarkersValid(detail.body ?? "");
+
+const cardHtml = renderMd(sanitizeMarkdown(card.body ?? ""));
+const detailHtml = detailOk ? renderMd(sanitizeMarkdown(detail!.body ?? "")) : "";
+
+const siteUrl = (process.env.SITE_URL || Astro.site?.toString().replace(/\/$/, "") || "").replace(/\/$/, "");
+const canonical = `/memories/${card.id}/`;
+const pageDescription = card.data.one_liner;
+
+const jsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "Article",
+  headline: card.data.title,
+  description: pageDescription,
+  datePublished: card.data.date,
+  keywords: card.data.tags.join(", "),
+  url: `${siteUrl}${canonical}`,
+  mainEntityOfPage: `${siteUrl}${canonical}`,
+  author: { "@type": "Organization", name: process.env.SITE_TITLE || "rtk-memo" },
+});
+---
+<Base title={`${card.data.title} · ${card.data.date}`} description={pageDescription} canonical={canonical} ogType="article">
+  <Fragment slot="head">
+    <link rel="canonical" href={`${siteUrl}${canonical}`} />
+    <link rel="alternate" type="text/markdown" href={`${siteUrl}/memories/${card.id}.md`} />
+    <script type="application/ld+json" set:html={jsonLd} />
+  </Fragment>
+  <p class="crumb"><a href="/">← 全部记忆</a></p>
+  <article>
+    <header class="entry-head">
+      <h1>{card.data.title}</h1>
+      <p class="meta">
+        <time class="mono" datetime={card.data.date}>{card.data.date}</time>
+        {card.data.tags.map((t) => <span class="tag">{t}</span>)}
+        <a class="raw mono" href={`/memories/${card.id}.md`}>raw.md</a>
+      </p>
+      <p class="oneliner">{pageDescription}</p>
+      {card.data.related.length > 0 && (
+        <p class="related">
+          相关：
+          {card.data.related.map((r, i) => (
+            <><a href={`/memories/${r}/`} class="mono">{r}</a>{i < card.data.related.length - 1 && " · "}</>
+          ))}
+        </p>
+      )}
+    </header>
+
+    <section class="panel doc" set:html={cardHtml} />
+
+    {detailOk && (
+      <section class="panel panel-detail doc">
+        <p class="caps-label section-label">完整详情</p>
+        <div set:html={detailHtml} />
+      </section>
+    )}
+    {!detailOk && detail !== null && (
+      <p class="warn">详情内容因隐私标记异常或 publish: false 未发布，仅展示摘要卡。</p>
+    )}
+  </article>
+  <style>
+    .crumb { margin: 1.6rem 0 0; font-size: .85rem; }
+    .crumb a { color: var(--text-2); text-decoration: none; }
+    .crumb a:hover { color: var(--accent-ink); }
+    .entry-head { margin: .9rem 0 1.4rem; }
+    h1 { margin: 0 0 .55rem; font-family: var(--font-display); font-size: 1.9rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+    .meta { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: 0 0 .5rem; color: var(--text-2); font-size: .82rem; }
+    .raw { margin-left: auto; }
+    .oneliner { margin: 0; color: var(--text-2); font-size: 1rem; }
+    .related { margin: .7rem 0 0; color: var(--text-2); font-size: .84rem; }
+    .related a { text-decoration: none; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.4rem 1.6rem; margin-top: 1.3rem; }
+    .panel :global(> :first-child) { margin-top: 0; }
+    .section-label { margin: 0 0 1rem; padding-bottom: .7rem; border-bottom: 1px solid var(--border); }
+    .warn { color: var(--text-2); font-size: .9rem; }
+  </style>
+</Base>
