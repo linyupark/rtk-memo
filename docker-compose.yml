@@ -1,16 +1,24 @@
 services:
   rtk-memo:
-    build: .
+    # 不构建自有镜像：整个仓库映射进容器，启动时在容器内完成依赖安装
+    # （node_modules 存放在具名卷中，不污染宿主目录；锁文件变更时自动重装）
+    image: node:24-slim
     container_name: rtk-memo
+    working_dir: /opt/rtk-memo
+    volumes:
+      - .:/opt/rtk-memo # git pull 后重启容器即生效，无需重新构建镜像
+      - node_modules:/opt/rtk-memo/node_modules
+      - ./data:/data # 全部数据：inbox / memory / details / logs / site
     ports:
       - "8787:8787" # 你的反代唯一 upstream 指向这里
-    volumes:
-      # 全部数据：inbox / memory / details / logs / site
-      # 全新 Linux 检出首次启动若报 EACCES：sudo chown -R 1000:1000 ./data
-      # （容器以 node 用户运行，Docker 代建的目录默认归 root）
-      - ./data:/data
-    env_file: .env
     environment:
       DATA_DIR: /data
       TZ: ${TZ:-Asia/Shanghai}
+    command: >
+      sh -c "npm ci --no-audit --no-fund
+      && npm run start --workspace app"
+    env_file: .env
     restart: unless-stopped
+
+volumes:
+  node_modules:

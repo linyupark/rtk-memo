@@ -22,9 +22,11 @@
 
 ```bash
 cp .env.example .env       # 填 WRITE_TOKEN / READ_TOKEN / LLM 配置
-docker compose up -d --build
+docker compose up -d
 curl http://localhost:8787/healthz
 ```
+
+无需构建镜像：compose 直接使用官方 `node:24-slim`，整个仓库映射进容器，启动时在容器内完成 `npm ci`（依赖存放在具名卷，不污染宿主目录）。更新版本只需 `git pull && docker compose restart`。
 
 写入第一条记忆：
 
